@@ -135,7 +135,9 @@ for (const scenario of [
       const url = origin + '/live/cached-match?preview=2';
       await page.goto(url);
       await expect(page.locator('.brand-title')).toHaveText('Live scoreboard.');
-      await expect(page.locator('.build-version')).toContainText('v1.9.1');
+      await expect(page.locator('.build-version')).toContainText(
+        'v' + JSON.parse(await readFile('package.json', 'utf8')).version,
+      );
       expect(await page.evaluate(() => document.baseURI)).toBe(origin + '/');
       await expect(page.locator('.public-scoreboard')).toHaveCSS(
         'max-width',

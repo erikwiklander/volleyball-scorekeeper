@@ -7,15 +7,7 @@
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
       {
-        "source": "/live/**",
-        "function": {
-          "functionId": "livePreview",
-          "region": "us-central1",
-          "pinTag": true
-        }
-      },
-      {
-        "source": "/assets/**",
+        "regex": "/(live|assets)/.*",
         "function": {
           "functionId": "livePreview",
           "region": "us-central1",
