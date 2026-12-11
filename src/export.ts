@@ -36,17 +36,28 @@ const appearanceSchema = z.object({
   secondaryColor: color.optional(),
   logo: logo.optional(),
 });
-export const tournamentSchema = z.object({
-  id: text,
-  name: text,
-  date: z.string().optional(),
-  location: z.string().optional(),
-  defaultTeamId: text.optional(),
-  defaultTeamName: z.string().optional(),
-  defaultTeamShortName: z.string().optional(),
-  createdAt: time,
-  updatedAt: time,
-});
+export const tournamentSchema = z
+  .object({
+    id: text,
+    name: text,
+    date: z.string().optional(),
+    endDate: z.iso.date().optional(),
+    location: z.string().optional(),
+    defaultTeamId: text.optional(),
+    defaultTeamName: z.string().optional(),
+    defaultTeamShortName: z.string().optional(),
+    createdAt: time,
+    updatedAt: time,
+  })
+  .refine(
+    (t) =>
+      !t.endDate ||
+      (z.iso.date().safeParse(t.date).success && t.endDate >= t.date!),
+    {
+      message: 'End date must be on or after the start date.',
+      path: ['endDate'],
+    },
+  );
 export const matchSchema = z.object({
   sport,
   id: text,

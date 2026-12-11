@@ -92,6 +92,10 @@ const dateLabel = (value?: string) =>
         year: 'numeric',
       })
     : '';
+const tournamentDateLabel = (t: Tournament) =>
+  t.endDate && t.endDate !== t.date
+    ? `${dateLabel(t.date)} – ${dateLabel(t.endDate)}`
+    : dateLabel(t.date);
 const timeLabel = (value: string) =>
   new Date(value).toLocaleTimeString(undefined, {
     hour12: false,
@@ -100,6 +104,33 @@ const timeLabel = (value: string) =>
     second: '2-digit',
     fractionalSecondDigits: 3,
   });
+
+function TournamentDates({ tournament }: { tournament?: Tournament }) {
+  const [start, setStart] = useState(tournament?.date ?? '');
+  const [end, setEnd] = useState(tournament?.endDate ?? '');
+  return (
+    <div className="form-grid">
+      <label>
+        Start date
+        <input
+          name="date"
+          type="date"
+          value={start}
+          onChange={(e) => setStart(e.target.value)}
+        />
+      </label>
+      <label>
+        End date (optional)
+        <input
+          name="endDate"
+          type="date"
+          value={end}
+          onChange={(e) => setEnd(e.target.value)}
+        />
+      </label>
+    </div>
+  );
+}
 
 export default function App() {
   const updates = useSyncExternalStore(subscribeUpdates, getUpdateState);
@@ -562,6 +593,14 @@ export default function App() {
     const now = new Date(at).toISOString();
     if (modal?.kind === 'tournament') {
       if (!value('name')) return;
+      if (value('endDate') && !value('date')) {
+        setError('Choose a start date when setting an end date.');
+        return;
+      }
+      if (value('endDate') && value('endDate') < value('date')) {
+        setError('End date must be on or after the start date.');
+        return;
+      }
       const tournamentId = modal.tournament?.id ?? id();
       void commit(
         (d) => {
@@ -577,6 +616,7 @@ export default function App() {
             id: tournamentId,
             name: value('name'),
             date: value('date') || undefined,
+            endDate: value('endDate') || undefined,
             location: value('location') || undefined,
             defaultTeamId: value('defaultTeamId') || undefined,
             defaultTeamName: value('defaultTeamName') || undefined,
@@ -953,7 +993,7 @@ export default function App() {
                         }
                       >
                         <span className="eyebrow">
-                          {dateLabel(t.date) || 'TOURNAMENT'}
+                          {tournamentDateLabel(t) || 'TOURNAMENT'}
                         </span>
                         <h3>{t.name}</h3>
                         <div className="card-bottom">
@@ -1016,7 +1056,7 @@ export default function App() {
               </button>
               <div className="intro">
                 <span className="eyebrow">
-                  {dateLabel(tournament.date) || 'TOURNAMENT'}
+                  {tournamentDateLabel(tournament) || 'TOURNAMENT'}
                   {tournament.location && ` · ${tournament.location}`}
                 </span>
                 <h1>{tournament.name}</h1>
@@ -1683,25 +1723,16 @@ export default function App() {
                     placeholder="Grizzly Classic"
                   />
                 </label>
-                <div className="form-grid">
-                  <label>
-                    Date
-                    <input
-                      name="date"
-                      type="date"
-                      defaultValue={modal.tournament?.date}
-                    />
-                  </label>
-                  <label>
-                    Location
-                    <input
-                      name="location"
-                      maxLength={160}
-                      defaultValue={modal.tournament?.location}
-                      placeholder="Optional"
-                    />
-                  </label>
-                </div>
+                <TournamentDates tournament={modal.tournament} />
+                <label>
+                  Location
+                  <input
+                    name="location"
+                    maxLength={160}
+                    defaultValue={modal.tournament?.location}
+                    placeholder="Optional"
+                  />
+                </label>
                 <label>
                   Default saved team
                   <select

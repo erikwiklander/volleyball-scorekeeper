@@ -50,7 +50,7 @@ Repository: [erikwiklander/volleyball-scorekeeper](https://github.com/erikwiklan
 6. Confirm End set, then start another set or complete the match.
 7. Export a match CSV or game JSON backup. One-off games stay in **Your games**.
 
-For tournaments, expand **Tournaments (optional)** on the home screen. Existing tournament records and exports remain available.
+For tournaments, expand **Tournaments (optional)** on the home screen. Set a **Start date** and an optional **End date** for multi-day events. Leave the end date blank for a single day. Existing tournament dates remain the start date; date ranges are preserved in cloud backup and JSON exports. Existing tournament records and exports remain available.
 
 Completed sets/matches are read-only for scoring. To remove a test or unwanted match, open it, expand **Match management**, choose **Delete match**, and confirm **Delete permanently**. This works for standalone games and tournament matches in any status. Deletion removes the match, its sets, and all its events together; saved teams, the tournament, and other matches remain. Ties and unusual scores are accepted. Set win totals are simple comparisons, not rule enforcement. New matches are initially `not_started`; MATCH_STARTED is recorded when the first set begins. Multiple unfinished matches are allowed; the most recently selected appears first in Resume.
 

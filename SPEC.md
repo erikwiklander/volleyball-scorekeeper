@@ -106,7 +106,8 @@ interface MatchTeam {
 interface Tournament {
   id: string;
   name: string;
-  date?: string;
+  date?: string; // Start date
+  endDate?: string; // Optional inclusive end date
   location?: string;
   defaultTeamId?: string;
   createdAt: string;

@@ -44,7 +44,9 @@ export interface MatchTeam {
 export interface Tournament {
   id: string;
   name: string;
+  /** Start date; retains the original field for existing records and backups. */
   date?: string;
+  endDate?: string;
   location?: string;
   defaultTeamId?: string;
   defaultTeamName?: string;
