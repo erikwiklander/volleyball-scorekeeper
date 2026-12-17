@@ -214,7 +214,7 @@ test('legacy entry assets recover without metadata lookups or caching old filena
       return metadata;
     },
   });
-  for (const prefix of ['/live/assets/', '/assets/']) {
+  for (const prefix of ['/live/assets/', '/teams/assets/', '/assets/']) {
     const js = response();
     await handler(
       { method: 'GET', originalUrl: prefix + 'index-k_vyf0Us.js' },

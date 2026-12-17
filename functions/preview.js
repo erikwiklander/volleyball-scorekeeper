@@ -107,11 +107,11 @@ export function cachedMetadata(
     return value;
   };
 }
-// Old cached shells may request deleted entry files, sometimes under /live/assets.
+// Old cached shells may request deleted entry files under live or team links.
 // Bootstrap this deployment instead; never alias arbitrary chunks to an entry point.
 export function legacyAsset(shell, path) {
   const match = path.match(
-    /^\/(?:live\/)?assets\/index-[a-zA-Z0-9_-]+\.(js|css)$/,
+    /^\/(?:(?:live|teams)\/)?assets\/index-[a-zA-Z0-9_-]+\.(js|css)$/,
   );
   if (!match) return;
   const styles = [

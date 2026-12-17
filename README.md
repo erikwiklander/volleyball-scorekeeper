@@ -127,6 +127,8 @@ On the home screen, expand **Parent page**, choose **Roots 15-2 Blue**, and crea
 
 The page features active games with live scores and timeout status, then upcoming published games and previous results. With no live game, the latest completed result is featured. Creating a page backfills the account’s currently published games for that saved team. New games appear when live sharing starts; stopping sharing removes them. Unpublished games and private score history are never listed. Team IDs keep match appearances and renamed teams associated; older broadcasts fall back to the original saved team identity or exact team name.
 
+Parent-page HTML is generated during the build and served directly by Hosting, so opening the bookmark does not wait for a function cold start. A visible loading message appears before JavaScript loads. Older cached shells recover missing entry assets under `/teams/assets/` without clearing saved data.
+
 Deploy the frontend, database rules, `livePreview`, `teamPageGame`, and `teamPageCreated` together. The two database triggers maintain a small directory of public game IDs and dates; scores continue to come from the existing live scoreboards. Team page addresses belong to the account that creates them and cannot be taken over by another account. The preview server runs the same index processors against emulators for browser tests.
 
 ## Reliability and data

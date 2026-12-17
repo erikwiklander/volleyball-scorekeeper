@@ -28,6 +28,7 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 run('node_modules/.bin/vite', ['build', '--outDir', 'dist-live']);
+run('node', ['scripts/prepare-team-pages.mjs', 'dist-live']);
 run('node_modules/.bin/firebase', [
   'emulators:exec',
   '--project',
