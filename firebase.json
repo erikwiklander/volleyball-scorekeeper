@@ -4,7 +4,11 @@
   },
   "hosting": {
     "public": "dist",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
     "rewrites": [
       {
         "source": "/api/**",
@@ -23,24 +27,16 @@
         "destination": "/team-pages/roots-15-2-blue.html"
       },
       {
-        "source": "/teams/assets/**",
         "function": {
           "functionId": "livePreview",
           "region": "us-central1",
           "pinTag": true
-        }
+        },
+        "regex": "/(live|assets|teams/assets)/.*"
       },
       {
         "source": "/teams/**",
         "destination": "/team-page.html"
-      },
-      {
-        "regex": "/(live|assets)/.*",
-        "function": {
-          "functionId": "livePreview",
-          "region": "us-central1",
-          "pinTag": true
-        }
       },
       {
         "source": "**",
@@ -121,7 +117,9 @@
       "source": "functions",
       "codebase": "live-preview",
       "runtime": "nodejs22",
-      "predeploy": ["node scripts/prepare-live-preview.mjs"]
+      "predeploy": [
+        "node scripts/prepare-live-preview.mjs"
+      ]
     }
   ]
 }
