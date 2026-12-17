@@ -4,11 +4,7 @@
   },
   "hosting": {
     "public": "dist",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**"
-    ],
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
       {
         "source": "/api/**",
@@ -117,9 +113,7 @@
       "source": "functions",
       "codebase": "live-preview",
       "runtime": "nodejs22",
-      "predeploy": [
-        "node scripts/prepare-live-preview.mjs"
-      ]
+      "predeploy": ["node scripts/prepare-live-preview.mjs"]
     }
   ]
 }
