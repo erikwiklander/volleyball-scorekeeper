@@ -1,3 +1,8 @@
+import {
+  directoryChangeMatters,
+  syncGameTeamPages,
+  refreshTeamPage,
+} from '../functions/team-pages.js';
 import { readFileSync } from 'node:fs';
 import { preview } from 'vite';
 import { createPreviewHandler } from '../functions/preview.js';
@@ -6,19 +11,34 @@ import { initializeApp } from '../functions/node_modules/firebase-admin/lib/esm/
 import { getDatabase } from '../functions/node_modules/firebase-admin/lib/esm/database/index.js';
 import { createAnalyticsHandler } from '../functions/analytics.js';
 process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9000';
-const analytics = createAnalyticsHandler({
-  database: getDatabase(
-    initializeApp({
-      projectId: 'demo-volleyball-scorekeeper',
-      databaseURL:
-        'https://demo-volleyball-scorekeeper-default-rtdb.firebaseio.com',
-    }),
-  ),
-});
+const database = getDatabase(
+  initializeApp({
+    projectId: 'demo-volleyball-scorekeeper',
+    databaseURL:
+      'https://demo-volleyball-scorekeeper-default-rtdb.firebaseio.com',
+  }),
+);
+const analytics = createAnalyticsHandler({ database });
+// Exercise the production index processors against the emulated database.
+const previous = new Map();
+for (const event of ['child_added', 'child_changed']) {
+  database.ref('matches').on(event, (snapshot) => {
+    const after = snapshot.val();
+    const before = previous.get(snapshot.key);
+    previous.set(snapshot.key, after);
+    if (directoryChangeMatters(before, after))
+      void syncGameTeamPages(database, snapshot.key).catch(console.error);
+  });
+  database.ref('teamPages').on(event, (snapshot) => {
+    void refreshTeamPage(database, snapshot.key).catch(console.error);
+  });
+}
 const base = '/volleyball-scorekeeper/';
 const handler = createPreviewHandler({
   shell: readFileSync('dist-live/index.html', 'utf8'),
   origin: 'http://127.0.0.1:4174',
+  readTeamMetadata: async (slug) =>
+    (await database.ref(`teamPages/${slug}`).get()).val(),
   readMetadata: async (id) => {
     const result = await fetch(
       `http://127.0.0.1:9000/matches/${id}.json?ns=demo-volleyball-scorekeeper-default-rtdb`,
@@ -72,7 +92,11 @@ server.middlewares.use(async (req, res, next) => {
       },
     );
   }
-  if (!req.url.startsWith(base + 'live/')) return next();
+  if (
+    !req.url.startsWith(base + 'live/') &&
+    !req.url.startsWith(base + 'teams/')
+  )
+    return next();
   await handler(
     { method: req.method, originalUrl: '/' + req.url.slice(base.length) },
     {

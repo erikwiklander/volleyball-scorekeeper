@@ -36,8 +36,7 @@ export default defineConfig({
       manifest: {
         name: 'Scorekeeper',
         short_name: 'Scorekeeper',
-        description:
-          'Volleyball and Pop Warner football scoring, saved on your device.',
+        description: 'Volleyball scoring, saved on your device.',
         theme_color: '#102d27',
         background_color: '#f6f5ef',
         display: 'standalone',
@@ -58,7 +57,7 @@ export default defineConfig({
         clientsClaim: false,
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/\/live\//],
+        navigateFallbackDenylist: [/\/live\//, /\/teams\//, /\/api\//],
       },
     }),
   ],

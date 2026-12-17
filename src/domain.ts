@@ -67,6 +67,7 @@ export interface Match {
   homeColor?: string;
   awayColor?: string;
   status: 'not_started' | 'in_progress' | 'completed';
+  timeout?: boolean;
   startedAt?: string;
   completedAt?: string;
   createdAt: string;
@@ -293,6 +294,7 @@ export function scoreAction(
       : undefined;
   if (action === 'UNDO' && !target)
     throw new Error('There are no points left to undo.');
+  if (action === 'HOME_POINT' || action === 'AWAY_POINT') delete match.timeout;
   appendEvent(data, match, action, at, set, target?.id, scoringType);
   data.appState = {
     id: 'current',
@@ -301,6 +303,23 @@ export function scoreAction(
     activeSetId: set.id,
   };
 }
+// A pause changes the live match state without changing scores or point history.
+export function setMatchTimeout(
+  data: Snapshot,
+  matchId: string,
+  setId: string,
+  paused: boolean,
+  at: number,
+) {
+  const match = data.matches.find((m) => m.id === matchId);
+  const set = data.sets.find((s) => s.id === setId && s.matchId === matchId);
+  if (!match || match.status !== 'in_progress' || !set || set.completedAt)
+    throw new Error('Timeouts are available only during an active set.');
+  if (paused) match.timeout = true;
+  else delete match.timeout;
+  match.updatedAt = new Date(at).toISOString();
+}
+
 export function startSet(data: Snapshot, matchId: string, at: number) {
   const match = data.matches.find((m) => m.id === matchId);
   if (
@@ -309,6 +328,7 @@ export function startSet(data: Snapshot, matchId: string, at: number) {
     data.sets.some((s) => s.matchId === matchId && !s.completedAt)
   )
     throw new Error('A new set cannot be started right now.');
+  delete match.timeout;
   const time = new Date(at).toISOString();
   if (!match.startedAt) {
     match.startedAt = time;
@@ -340,6 +360,7 @@ export function endSet(
   const set = data.sets.find((s) => s.id === setId && s.matchId === matchId);
   if (!match || match.status !== 'in_progress' || !set || set.completedAt)
     throw new Error('This set has already ended.');
+  delete match.timeout;
   appendEvent(data, match, 'SET_ENDED', at, set);
   set.completedAt = new Date(at).toISOString();
   data.appState = {
@@ -380,6 +401,7 @@ export function completeMatch(data: Snapshot, matchId: string, at: number) {
     .sort((a, b) => a.setNumber - b.setNumber)
     .at(-1);
   appendEvent(data, match, 'MATCH_ENDED', at, last);
+  delete match.timeout;
   match.status = 'completed';
   match.completedAt = new Date(at).toISOString();
   if (data.appState.activeMatchId === matchId)

@@ -1,3 +1,4 @@
+import TeamPage from './team-pages/TeamPage';
 import { useEffect, useState } from 'react';
 import App from './App';
 import LiveScorePage from './live/LiveScorePage';
@@ -20,7 +21,16 @@ export default function Root() {
   const live =
     route.hash.match(/^#\/live\/([a-zA-Z0-9_-]{1,128})(?:\/[^/]+)?$/) ??
     route.pathname.match(/\/live\/([a-zA-Z0-9_-]{1,128})\/?$/);
-  const surface = live ? 'scoreboard' : 'scorer';
+  const team =
+    route.hash.match(/^#\/teams\/([a-z0-9]+(?:-[a-z0-9]+)*)$/) ??
+    route.pathname.match(/\/teams\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/);
+  const surface = live || team ? 'scoreboard' : 'scorer';
   useEffect(() => startAnalytics(surface), [surface]);
-  return live ? <LiveScorePage publicId={live[1]} /> : <App />;
+  return team ? (
+    <TeamPage slug={team[1]} />
+  ) : live ? (
+    <LiveScorePage publicId={live[1]} />
+  ) : (
+    <App />
+  );
 }

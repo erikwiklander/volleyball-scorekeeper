@@ -4,6 +4,7 @@ import { HOME_COLOR, AWAY_COLOR } from '../colors';
 import { libraryLink } from '../library-sync/model';
 
 const teamSchema = z.object({
+  teamId: z.string().min(1).max(128).optional(),
   name: z.string().min(1).max(100),
   shortName: z.string().max(20),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -22,6 +23,8 @@ export const publicMatchSchema = z.object({
   home: teamSchema,
   away: teamSchema,
   status: z.enum(['not_started', 'in_progress', 'completed']),
+  timeout: z.boolean().optional(),
+  startedAt: z.iso.datetime().optional(),
   tournament: z.string().max(120),
   location: z.string().max(160),
   currentSet: score,
@@ -75,13 +78,16 @@ export function publicMatch(data: Snapshot, matchId: string): PublicMatch {
     .sort((a, b) => a.setNumber - b.setNumber);
   return {
     sport: sportOf(match),
+    startedAt: match.startedAt ?? match.createdAt,
     home: {
+      ...(match.home?.teamId ? { teamId: match.home.teamId } : {}),
       name: match.homeTeam,
       shortName: match.home?.shortName ?? '',
       color: match.homeColor ?? HOME_COLOR,
       logo: match.home?.logo ?? '',
     },
     away: {
+      ...(match.away?.teamId ? { teamId: match.away.teamId } : {}),
       name: match.awayTeam,
       shortName: match.away?.shortName ?? '',
       color: match.awayColor ?? AWAY_COLOR,
@@ -90,6 +96,11 @@ export function publicMatch(data: Snapshot, matchId: string): PublicMatch {
     tournament: tournament?.name ?? '',
     location: tournament?.location ?? '',
     status: match.status,
+    ...(match.timeout &&
+    match.status === 'in_progress' &&
+    sets.some((s) => !s.completedAt)
+      ? { timeout: true }
+      : {}),
     currentSet:
       sets.find((s) => !s.completedAt)?.setNumber ??
       sets.at(-1)?.setNumber ??

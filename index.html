@@ -6,11 +6,11 @@
       // A cached app shell can also be opened through a shared live link.
       // Set its base before the browser loads relative scripts and styles.
       if (
-        /\/live\/[a-zA-Z0-9_-]{1,128}\/?$/.test(location.pathname) &&
+        /\/(?:live|teams)\/[a-zA-Z0-9_-]{1,128}\/?$/.test(location.pathname) &&
         !document.querySelector('base')
       ) {
         const base = document.createElement('base');
-        base.href = location.pathname.replace(/live\/[^/]+\/?$/, '');
+        base.href = location.pathname.replace(/(?:live|teams)\/[^/]+\/?$/, '');
         document.head.append(base);
       }
     </script>

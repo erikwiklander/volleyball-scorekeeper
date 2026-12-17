@@ -76,6 +76,7 @@ export const matchSchema = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
   status: z.enum(['not_started', 'in_progress', 'completed']),
+  timeout: z.boolean().optional(),
   startedAt: time.optional(),
   completedAt: time.optional(),
   createdAt: time,

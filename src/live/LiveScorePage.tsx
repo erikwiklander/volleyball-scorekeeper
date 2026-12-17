@@ -96,17 +96,25 @@ export default function LiveScorePage({ publicId }: { publicId: string }) {
     }),
     { homeScore: 0, awayScore: 0 },
   );
+  const timeout = !!(
+    match?.timeout &&
+    !completed &&
+    current &&
+    !current.completed
+  );
   const stale = !!broadcast && now - broadcast.updatedAt > 90_000;
   const status =
     match?.status === 'completed'
       ? 'FINAL'
       : !connected
         ? 'RECONNECTING'
-        : stale
-          ? 'WAITING FOR UPDATES'
-          : match?.status === 'not_started'
-            ? 'STARTING SOON'
-            : 'LIVE';
+        : timeout
+          ? 'TIMEOUT'
+          : stale
+            ? 'WAITING FOR UPDATES'
+            : match?.status === 'not_started'
+              ? 'STARTING SOON'
+              : 'LIVE';
   return (
     <div className="shell public-scoreboard">
       <header className="brand">
@@ -187,6 +195,11 @@ export default function LiveScorePage({ publicId }: { publicId: string }) {
                 </div>
               ))}
             </div>
+            {timeout && (
+              <p className="timeout-banner" role="status">
+                Timeout — play is paused
+              </p>
+            )}
             <p className="public-set">
               {match.status === 'completed'
                 ? 'Match complete'
@@ -270,7 +283,7 @@ export default function LiveScorePage({ publicId }: { publicId: string }) {
               .
               {!connected
                 ? ' Reconnecting automatically; the displayed score may be behind.'
-                : stale && match.status !== 'completed'
+                : stale && !timeout && match.status !== 'completed'
                   ? ' Waiting for the scorer’s next update.'
                   : ''}
             </p>

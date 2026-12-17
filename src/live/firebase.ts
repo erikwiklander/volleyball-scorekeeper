@@ -14,6 +14,9 @@ import {
 import {
   connectDatabaseEmulator,
   getDatabase,
+  query,
+  orderByChild,
+  equalTo,
   goOffline,
   goOnline,
   get,
@@ -341,4 +344,57 @@ export function watchRecap(
     (snapshot) => onData(snapshot.val() ?? undefined),
     onError,
   );
+}
+
+export function watchTeamPage(
+  slug: string,
+  onData: (data: unknown) => void,
+  onError: (error: Error) => void,
+) {
+  return onValue(
+    ref(database, `teamPages/${slug}`),
+    (snapshot) => onData(snapshot.val()),
+    onError,
+  );
+}
+export function watchTeamPageGames(
+  slug: string,
+  onData: (data: unknown) => void,
+  onError: (error: Error) => void,
+) {
+  return onValue(
+    ref(database, `teamPageGames/${slug}`),
+    (snapshot) => onData(snapshot.val() ?? {}),
+    onError,
+  );
+}
+export function watchOwnedTeamPages(
+  uid: string,
+  onData: (data: unknown) => void,
+  onError: (error: Error) => void,
+) {
+  return onValue(
+    query(ref(database, 'teamPages'), orderByChild('ownerUid'), equalTo(uid)),
+    (snapshot) => onData(snapshot.val() ?? {}),
+    onError,
+  );
+}
+export async function createTeamPage(
+  slug: string,
+  team: { id: string; name: string },
+) {
+  const uid = await publisherIdentity();
+  const result = await rest.update(`teamPages/${slug}`, uid, (current) => {
+    if (current) return;
+    return {
+      ownerUid: uid,
+      teamId: team.id,
+      name: team.name,
+      createdAt: serverTimestamp(),
+    };
+  });
+  if (result.value?.ownerUid !== uid || result.value?.teamId !== team.id)
+    throw new Error(
+      'That team address is already in use. Choose another address.',
+    );
 }

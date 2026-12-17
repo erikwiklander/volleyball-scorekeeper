@@ -1,12 +1,7 @@
+import ParentPageControls from './team-pages/ParentPageControls';
 import Recap from './Recap';
 import FootballScorer from './FootballScorer';
-import {
-  calculateScore,
-  periodLabel,
-  sportOf,
-  footballScores,
-  type Sport,
-} from './domain';
+import { calculateScore, periodLabel, sportOf, footballScores } from './domain';
 import LiveControls from './live/LiveControls';
 import SiteAnalytics from './live/SiteAnalytics';
 import TeamSyncControls from './team-sync/TeamSyncControls';
@@ -45,6 +40,7 @@ import {
   activePoints,
   completeMatch,
   setGameContext,
+  setMatchTimeout,
   MAX_GAME_CONTEXT_LENGTH,
   deleteMatch,
   deleteTeam,
@@ -136,7 +132,6 @@ export default function App() {
   const updates = useSyncExternalStore(subscribeUpdates, getUpdateState);
   const [data, setData] = useState<Snapshot>(emptySnapshot);
   const [ready, setReady] = useState(false);
-  const [sportFilter, setSportFilter] = useState<Sport | 'all'>('all');
   const [busy, setBusy] = useState(false);
   const [logoLoading, setLogoLoading] = useState(false);
   const saving = useRef(false);
@@ -649,7 +644,7 @@ export default function App() {
           const away = saveAppearance(d, awayDraft, now);
           d.matches.push({
             id: matchId,
-            sport: value('sport') === 'football' ? 'football' : 'volleyball',
+            sport: 'volleyball',
             tournamentId,
             home,
             away,
@@ -715,8 +710,6 @@ export default function App() {
       );
     }
   }
-  const acceptsSport = (m: Match) =>
-    sportFilter === 'all' || sportOf(m) === sportFilter;
   const libraryTeams = teamLibrary(data);
   const libraryMatches = data.matches.filter((m) =>
     inLibrary(data, 'games', m.id),
@@ -727,13 +720,12 @@ export default function App() {
   const standaloneGames = libraryMatches
     .filter(
       (m) =>
-        (!m.tournamentId ||
-          !libraryTournaments.some((t) => t.id === m.tournamentId)) &&
-        acceptsSport(m),
+        !m.tournamentId ||
+        !libraryTournaments.some((t) => t.id === m.tournamentId),
     )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const unfinished = libraryMatches
-    .filter((m) => m.status !== 'completed' && acceptsSport(m))
+    .filter((m) => m.status !== 'completed')
     .sort(
       (a, b) =>
         Number(b.id === data.appState.activeMatchId) -
@@ -842,25 +834,6 @@ export default function App() {
                   + New game
                 </button>
               </div>
-              <div
-                className="toolbar sport-filter"
-                role="group"
-                aria-label="Filter games by sport"
-              >
-                {(['all', 'volleyball', 'football'] as const).map((sport) => (
-                  <button
-                    key={sport}
-                    aria-pressed={sportFilter === sport}
-                    onClick={() => setSportFilter(sport)}
-                  >
-                    {sport === 'all'
-                      ? 'All sports'
-                      : sport === 'volleyball'
-                        ? 'Volleyball'
-                        : 'Football'}
-                  </button>
-                ))}
-              </div>
               {unfinished.length > 0 && (
                 <section className="resume">
                   <span className="eyebrow">PICK UP WHERE YOU LEFT OFF</span>
@@ -936,14 +909,10 @@ export default function App() {
                 }
               />
               <SiteAnalytics />
+              <ParentPageControls teams={libraryTeams} online={online} />
               <TeamLibrary
-                initialSport={
-                  sportFilter === 'football' ? 'football' : 'volleyball'
-                }
                 error={error}
-                teams={libraryTeams.filter(
-                  (t) => sportFilter === 'all' || sportOf(t) === sportFilter,
-                )}
+                teams={libraryTeams}
                 busy={busy}
                 onDelete={(teamId, done) => {
                   void commit((d) => {
@@ -1236,6 +1205,11 @@ export default function App() {
                   />
                 ) : scoring ? (
                   <>
+                    {match.timeout && (
+                      <p className="timeout-banner" role="status">
+                        Timeout — play is paused
+                      </p>
+                    )}
                     <div className="score-grid">
                       <button
                         disabled={busy}
@@ -1280,6 +1254,28 @@ export default function App() {
                       {match.homeTeam} {score.homeScore}, {match.awayTeam}{' '}
                       {score.awayScore}
                     </p>
+                    <div className="timeout-controls">
+                      <button
+                        type="button"
+                        aria-pressed={!!match.timeout}
+                        disabled={busy}
+                        onClick={() => {
+                          const at = Date.now();
+                          void commit((d) =>
+                            setMatchTimeout(
+                              d,
+                              match.id,
+                              currentSet!.id,
+                              !match.timeout,
+                              at,
+                            ),
+                          );
+                        }}
+                      >
+                        {match.timeout ? 'Resume play' : 'Timeout'}
+                      </button>
+                      <small>Let live viewers know when play pauses.</small>
+                    </div>
                     <div className="scoring-actions">
                       <button
                         className="undo"
@@ -1770,9 +1766,6 @@ export default function App() {
             {modal.kind === 'newMatch' && (
               <>
                 <MatchSetup
-                  initialSport={
-                    sportFilter === 'football' ? 'football' : 'volleyball'
-                  }
                   teams={libraryTeams}
                   defaultTeamId={
                     data.tournaments.find((t) => t.id === modal.tournamentId)

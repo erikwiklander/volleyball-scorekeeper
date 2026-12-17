@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { legacyFootballBackup } from '../tests/helpers/legacy-football';
 test('football viewer recovers scorer and viewer connections with cumulative quarter totals', async ({
   page,
   context,
@@ -6,13 +7,7 @@ test('football viewer recovers scorer and viewer connections with cumulative qua
   browserName,
 }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: '+ New game', exact: true }).click();
-  await page
-    .getByRole('combobox', { name: 'Sport', exact: true })
-    .selectOption('football');
-  await page.getByLabel('Home team', { exact: true }).fill('Tigers');
-  await page.getByLabel('Away team', { exact: true }).fill('Bears');
-  await page.getByRole('button', { name: 'Create game', exact: true }).click();
+  await page.getByLabel('Import backup').setInputFiles(legacyFootballBackup());
   await expect(
     page.locator('iframe[src*="/emulator/auth/iframe"]'),
   ).toHaveCount(1);

@@ -59,6 +59,25 @@ export function renderPreview(shell, metadata, pageUrl, origin) {
     .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/, '')
     .replace('</head>', `${tags}\n</head>`);
 }
+export function renderTeamPreview(shell, page, url) {
+  const valid =
+    typeof page?.name === 'string' &&
+    page.name.length > 0 &&
+    page.name.length <= 100;
+  const title = valid
+    ? `${page.name} — Games & live scores`
+    : 'Team games — Scorekeeper';
+  const description = valid
+    ? `Follow ${page.name}: live scores, the latest result and previous games. Bookmark this link for game day.`
+    : 'Follow your team’s live games and results on Scorekeeper.';
+  const tags = `<meta name="description" content="${escapeHtml(description)}" /><meta name="robots" content="noindex" /><meta property="og:type" content="website" /><meta property="og:title" content="${escapeHtml(title)}" /><meta property="og:description" content="${escapeHtml(description)}" /><meta property="og:url" content="${escapeHtml(url)}" />`;
+  return shell
+    .replace('<head>', '<head>\n    <base href="/" />')
+    .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
+    .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/, '')
+    .replace('</head>', `${tags}\n</head>`);
+}
+
 // Bound database lookups and cached team assets as well as scaling.
 export function cachedMetadata(
   read,
@@ -129,7 +148,12 @@ await import(${JSON.stringify(src)});
 `,
   };
 }
-export function createPreviewHandler({ readMetadata, shell, origin }) {
+export function createPreviewHandler({
+  readMetadata,
+  readTeamMetadata,
+  shell,
+  origin,
+}) {
   origin = new URL(origin).origin;
   return async (request, response) => {
     response.set('Cache-Control', 'no-store');
@@ -144,6 +168,25 @@ export function createPreviewHandler({ readMetadata, shell, origin }) {
     const recovery = legacyAsset(shell, path);
     if (recovery) {
       response.type(recovery.type).status(200).send(recovery.body);
+      return;
+    }
+    const team = path.match(/^\/teams\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/);
+    if (team && team[1].length <= 80 && readTeamMetadata) {
+      try {
+        const metadata = await readTeamMetadata(team[1]);
+        response.set('Cache-Control', 'public, max-age=30, s-maxage=30');
+        response
+          .type('html')
+          .status(200)
+          .send(
+            renderTeamPreview(shell, metadata, `${origin}/teams/${team[1]}`),
+          );
+      } catch {
+        response
+          .type('html')
+          .status(503)
+          .send(renderTeamPreview(shell, null, `${origin}/teams/${team[1]}`));
+      }
       return;
     }
     const route = path.match(

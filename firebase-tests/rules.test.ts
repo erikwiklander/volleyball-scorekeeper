@@ -6,7 +6,15 @@ import {
   assertSucceeds,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { ref, set, get, serverTimestamp } from 'firebase/database';
+import {
+  ref,
+  set,
+  get,
+  serverTimestamp,
+  query,
+  orderByChild,
+  equalTo,
+} from 'firebase/database';
 let env: RulesTestEnvironment;
 beforeAll(async () => {
   env = await initializeTestEnvironment({
@@ -27,6 +35,23 @@ const privateDb = (uid = 'owner', provider = 'google.com') =>
       firebase: { sign_in_provider: provider, identities: {} },
     })
     .database();
+it('API key hashes are server-only, including for their owner', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await set(ref(context.database(), 'teamApiKeys/owner'), {
+      hash: 'private-server-hash',
+      createdAt: 1,
+      expiresAt: Date.now() + 1000,
+    });
+  });
+  for (const db of [
+    privateDb(),
+    privateDb('other'),
+    env.unauthenticatedContext().database(),
+  ]) {
+    await assertFails(get(ref(db, 'teamApiKeys/owner')));
+    await assertFails(set(ref(db, 'teamApiKeys/owner'), { hash: 'forged' }));
+  }
+});
 it('full games and tournaments are account-private and scorer epochs fence stale private and live writes', async () => {
   const gameId = crypto.randomUUID(),
     deviceA = crypto.randomUUID(),
@@ -443,4 +468,121 @@ it('recaps cannot be forged; private recaps are owner-only and public recaps req
     );
     await assertFails(get(ref(viewer, 'publicRecaps/recap-test')));
   }
+});
+
+it('validates timeout state and lets the owner resume without changing scores', async () => {
+  const paused = {
+    ...payload(),
+    match: {
+      ...payload().match,
+      status: 'in_progress',
+      currentSet: 1,
+      timeout: true,
+    },
+  };
+  await assertSucceeds(set(owner(), paused));
+  expect((await assertSucceeds(get(visitor()))).val().match.timeout).toBe(true);
+  await assertFails(
+    set(owner(), {
+      ...paused,
+      revision: 2,
+      match: { ...paused.match, timeout: 'yes' },
+    }),
+  );
+  await assertFails(
+    set(owner(), {
+      ...paused,
+      revision: 2,
+      match: { ...paused.match, status: 'completed' },
+    }),
+  );
+  await assertFails(
+    set(owner(), {
+      ...paused,
+      revision: 2,
+      match: { ...paused.match, currentSet: 0 },
+    }),
+  );
+  const { timeout, ...resumed } = paused.match;
+  await assertSucceeds(
+    set(owner(), { ...paused, revision: 2, match: resumed }),
+  );
+  expect(
+    (await assertSucceeds(get(visitor()))).val().match.timeout,
+  ).toBeUndefined();
+});
+
+it('team pages require an owned saved team; only owner-scoped listing is allowed and the index is server-written', async () => {
+  const teamId = crypto.randomUUID();
+  await env.withSecurityRulesDisabled(async (context) => {
+    await set(ref(context.database(), `users/owner/teams/${teamId}`), {
+      deleted: false,
+      team: { id: teamId },
+    });
+  });
+  const page = {
+    ownerUid: 'owner',
+    teamId,
+    name: 'Roots 15-2 Blue',
+    createdAt: serverTimestamp(),
+  };
+  const target = ref(privateDb(), 'teamPages/roots-15-2-blue');
+  await assertSucceeds(set(target, page));
+  expect(
+    (
+      await assertSucceeds(
+        get(
+          ref(
+            env.unauthenticatedContext().database(),
+            'teamPages/roots-15-2-blue',
+          ),
+        ),
+      )
+    ).val().name,
+  ).toBe(page.name);
+  await assertFails(
+    set(ref(privateDb('other'), 'teamPages/roots-15-2-blue'), {
+      ...page,
+      ownerUid: 'other',
+    }),
+  );
+  await assertFails(
+    set(ref(privateDb('other'), 'teamPages/another'), {
+      ...page,
+      ownerUid: 'other',
+    }),
+  );
+  await assertFails(get(ref(privateDb(), 'teamPages')));
+  await assertFails(
+    get(ref(env.unauthenticatedContext().database(), 'teamPages')),
+  );
+  await assertSucceeds(
+    get(
+      query(
+        ref(privateDb(), 'teamPages'),
+        orderByChild('ownerUid'),
+        equalTo('owner'),
+      ),
+    ),
+  );
+  await assertFails(
+    get(
+      query(
+        ref(privateDb('other'), 'teamPages'),
+        orderByChild('ownerUid'),
+        equalTo('owner'),
+      ),
+    ),
+  );
+  await assertFails(
+    set(ref(privateDb(), 'teamPageGames/roots-15-2-blue/forged-game'), {
+      published: true,
+      revision: 1,
+      startedAt: 1,
+    }),
+  );
+  await assertFails(
+    get(ref(env.unauthenticatedContext().database(), 'teamPageGames/unknown')),
+  );
+  await assertFails(set(target, { ...page, teamId: crypto.randomUUID() }));
 });

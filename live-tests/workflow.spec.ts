@@ -128,6 +128,36 @@ test('public viewer follows points, offline recovery, final results, stop and de
     await expect(metric('Watching now')).toHaveText('1');
     await expect(metric('Peak watching live')).toHaveText('1');
     await expect(metric('Total viewers')).toHaveText('1');
+    await page.getByRole('button', { name: 'Timeout', exact: true }).click();
+    await expect(viewer.getByText('TIMEOUT', { exact: true })).toBeVisible();
+    await expect(
+      viewer.getByText('Timeout — play is paused', { exact: true }),
+    ).toBeVisible();
+    await expect(viewer.locator('.public-points')).toHaveText(['0', '0']);
+    await page.screenshot({
+      path: testInfo.outputPath('timeout-scorer.png'),
+      fullPage: true,
+    });
+    await viewer.screenshot({
+      path: testInfo.outputPath('timeout-viewer.png'),
+      fullPage: true,
+    });
+
+    await context.setOffline(true);
+    await page
+      .getByRole('button', { name: 'Resume play', exact: true })
+      .click();
+    await expect(
+      page.getByRole('button', { name: 'Timeout', exact: true }),
+    ).toBeVisible();
+    await expect(viewer.getByText('TIMEOUT', { exact: true })).toBeVisible();
+    await context.setOffline(false);
+    await expect(viewer.getByText('LIVE', { exact: true })).toBeVisible();
+    await expect(
+      viewer.getByText('Timeout — play is paused', { exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Timeout', exact: true }).click();
+    await expect(viewer.getByText('TIMEOUT', { exact: true })).toBeVisible();
     // The server accepts a backup, but its HTTP acknowledgement is lost.
     let lostAcknowledgement = false;
     await context.route('http://127.0.0.1:9000/**', async (route) => {
@@ -156,6 +186,11 @@ test('public viewer follows points, offline recovery, final results, stop and de
     await home.click();
     const points = viewer.locator('.public-points');
     await expect(points).toHaveText(['1', '0']);
+    await expect(
+      viewer.getByText('Timeout — play is paused', { exact: true }),
+    ).toHaveCount(0);
+    await expect(viewer.getByText('LIVE', { exact: true })).toBeVisible();
+
     expect(lostAcknowledgement).toBe(true);
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(

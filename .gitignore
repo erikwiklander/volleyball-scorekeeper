@@ -16,3 +16,4 @@ dist-live/
 live-test-results/
 
 functions/viewer.html
+.scorekeeper/

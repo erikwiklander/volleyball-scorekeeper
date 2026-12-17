@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import { liveConfig } from '../live/config';
 import { getTeamSyncStatus, subscribeTeamSync } from './worker';
 import { LibrarySyncSummary } from '../library-sync/Controls';
+import TeamApiAccess from '../team-api/Access';
 
 export default function TeamSyncControls({
   online,
@@ -93,6 +94,11 @@ export default function TeamSyncControls({
               </button>
             )}
           </div>
+          <TeamApiAccess
+            key={user!.uid}
+            user={user!}
+            online={online && !busy}
+          />
         </>
       ) : (
         <>

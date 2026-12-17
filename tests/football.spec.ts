@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { legacyFootballBackup } from './helpers/legacy-football';
 test('football quarters, Pop Warner scoring, undo and offline recovery', async ({
   page,
   context,
@@ -6,13 +7,7 @@ test('football quarters, Pop Warner scoring, undo and offline recovery', async (
 }, testInfo) => {
   await page.goto('./');
   await expect(page.getByText('Offline ready', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '+ New game', exact: true }).click();
-  await page
-    .getByRole('combobox', { name: 'Sport', exact: true })
-    .selectOption('football');
-  await page.getByLabel('Home team', { exact: true }).fill('Tigers');
-  await page.getByLabel('Away team', { exact: true }).fill('Bears');
-  await page.getByRole('button', { name: 'Create game', exact: true }).click();
+  await page.getByLabel('Import backup').setInputFiles(legacyFootballBackup());
   await page
     .getByRole('button', { name: 'Start Quarter 1', exact: true })
     .click();
@@ -99,24 +94,25 @@ test('football quarters, Pop Warner scoring, undo and offline recovery', async (
   await expect(totals).toHaveText(['8', '9']);
   await context.setOffline(false);
   await page.reload();
-  await page.getByRole('button', { name: 'Volleyball', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: /Tigers vs Bears/ }),
-  ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Football', exact: true }).click();
   await expect(
     page.getByRole('button', { name: /Tigers vs Bears.*Final · 8–9/ }),
   ).toBeVisible();
+  // Legacy teams remain editable, and editing never changes their sport.
+  await page
+    .locator('.team-library')
+    .getByRole('button', { name: /Tigers/ })
+    .click();
+  await expect(
+    page.getByRole('combobox', { name: 'Sport', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save team', exact: true }).click();
+  await expect(
+    page.locator('.team-library').getByRole('button', { name: /Tigers/ }),
+  ).toContainText('Football');
   await page.getByRole('button', { name: '+ New game', exact: true }).click();
   await expect(
     page.getByRole('combobox', { name: 'Sport', exact: true }),
-  ).toHaveValue('football');
-  await page
-    .getByRole('combobox', { name: 'Home team selection', exact: true })
-    .selectOption({ label: 'Tigers' });
-  await page
-    .getByRole('combobox', { name: 'Sport', exact: true })
-    .selectOption('volleyball');
+  ).toHaveCount(0);
   await expect(
     page
       .getByRole('combobox', { name: 'Home team selection', exact: true })

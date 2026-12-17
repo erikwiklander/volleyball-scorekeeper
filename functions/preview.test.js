@@ -242,3 +242,27 @@ test('legacy entry assets recover without metadata lookups or caching old filena
   assert.equal(chunk.code, 404);
   assert.equal(calls, 0);
 });
+
+test('team pages have escaped share metadata and resolve assets from the site root', async () => {
+  const { renderTeamPreview } = await import('./preview.js');
+  const html = renderTeamPreview(
+    shell,
+    { name: 'Roots 15-2 Blue' },
+    origin + '/teams/roots-15-2-blue',
+  );
+  assert.ok(
+    html.includes('<title>Roots 15-2 Blue — Games &amp; live scores</title>'),
+  );
+  assert.ok(
+    html.includes(
+      'property="og:url" content="https://scorekeeper.example/teams/roots-15-2-blue"',
+    ),
+  );
+  assert.ok(html.indexOf('<base') < html.indexOf('<script'));
+  const escaped = renderTeamPreview(
+    shell,
+    { name: '<script>&' },
+    origin + '/teams/roots',
+  );
+  assert.ok(!escaped.includes('<script>&'));
+});

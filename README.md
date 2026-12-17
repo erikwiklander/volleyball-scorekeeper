@@ -1,6 +1,6 @@
 # Scorekeeper
 
-A phone-first, offline volleyball and Pop Warner tackle football scorekeeper. React + TypeScript + Vite, IndexedDB, and a precached PWA. Scoring never depends on network access. Optional private library sync and live sharing use Firebase; spectators need no account.
+A phone-first, offline volleyball scorekeeper. React + TypeScript + Vite, IndexedDB, and a precached PWA. Scoring never depends on network access. Optional private library sync and live sharing use Firebase; spectators need no account.
 
 ## Run locally
 
@@ -58,13 +58,76 @@ On iPhone, open Safari’s Share menu and choose Add to Home Screen. On Android,
 
 To remove a saved team, open **Your teams → select team → Delete team** and confirm. This removes it from future team selections and clears tournament defaults that reference it. Existing games and public scoreboards keep their original appearance and scores. Game backups still include the team appearance; importing such a backup restores that team to the saved library.
 
-## Football
+## Team API for Codex
 
-Choose **Football · Pop Warner tackle** when creating a game. Home-screen sport filters also filter the team library; saved teams are separated by sport. Existing untagged games and teams remain volleyball. Tournaments may contain either sport.
+The authenticated team API reads, creates, and updates the same private team library used by cloud sync. Changes appear on signed-in devices through normal team sync. Saved matches retain their original names, colors, and logos. Team deletion, scores, games, and tournaments are outside this API's scope.
 
-Start Quarter 1, then use each team's Touchdown (+6), Extra-point kick (+2), Run / pass conversion (+1), Field goal (+3), or Safety (+2) buttons. Undo reverses the whole latest score in the current quarter. End-quarter confirmation makes that quarter read-only. Quarter 2 ends at halftime; after Quarter 4, complete the game or start OT 1. Overtime periods can be repeated. Shortened games can also be completed between quarters. The scorer and public viewer show cumulative totals and a separate quarter breakdown. There is no game clock, down/distance or possession tracking in this version.
+After deployment, sign in and expand **Cloud backup & sync → Team API access**. Generate a token and copy it once. It expires after 30 days; replacing or revoking it takes effect immediately for subsequent requests. Only a hash is stored on the server. A token is limited to its owner's teams and cannot generate other tokens. Disabled/deleted Google accounts cannot use it. Keep it out of chat, command arguments, source control, and browser build environment variables.
 
-Football uses the same offline storage, Google-authenticated publishing, public viewing, deletion and automatic reconnect behavior as volleyball. Football JSON backups use schema version 3 so older app versions reject them instead of treating touchdowns as single points. Volleyball backups remain version 2; versions 1 and 2 still import. Internal `sets` / `setNumber` references represent football quarters (5+ is overtime). Football event score snapshots are cumulative; CSV appends `sport`, `quarter_number`, `scoring_type`, and `points` columns while retaining existing columns. Football video sync markers are not exposed in the UI.
+For this checkout, save the token to `.scorekeeper/team-api-token` (the entire directory is gitignored) with owner-only file permissions. On macOS, immediately after copying the token:
+
+```sh
+mkdir -p -m 700 .scorekeeper
+(umask 077; pbpaste > .scorekeeper/team-api-token)
+chmod 600 .scorekeeper/team-api-token
+node scripts/teams.mjs list
+```
+
+Alternatively use `SCOREKEEPER_API_TOKEN` or `SCOREKEEPER_API_TOKEN_FILE`. The CLI defaults to `https://ew-volleyball-scorekeeper.web.app/api/v1/`; set `SCOREKEEPER_API_URL` to the API base URL shown in the app for another deployment. It requires HTTPS except for localhost, sends credentials only in the Authorization header, refuses redirects, and omits base64 logo data from terminal output.
+
+Create a JSON file containing team fields, for example:
+
+```json
+{
+  "name": "Texas Legacy Volleyball Club 15 Adidas",
+  "shortName": "TX Legacy 15 Adidas",
+  "primaryColor": "#53BFDA",
+  "secondaryColor": "#541D86"
+}
+```
+
+```sh
+node scripts/teams.mjs create --file team.json --logo output/team-logos/texas-legacy-scoreboard.png
+node scripts/teams.mjs get TEAM_UUID
+node scripts/teams.mjs update TEAM_UUID --file patch.json
+```
+
+For repeatable automation, `create --id TEAM_UUID --file team.json` uses a stable caller-chosen UUID. After an uncertain write, `get TEAM_UUID` checks whether it committed. Reusing that ID cannot create a second team.
+
+An update file may contain just `{"primaryColor":"#CA1C17"}`. Omitted fields are preserved; `null` clears `shortName`, `secondaryColor`, or `logo`. Names allow 100 characters, short names 20, colors require six-digit hex, and sport is `volleyball` (default on creation) or `football`. The optional `--logo` embeds a local PNG/JPEG/WebP. The server decodes and resizes artwork to at most 256 pixels per side; it never fetches supplied URLs. Use the existing long-name (`name`) and short-name fields; no compact-code field is introduced.
+
+HTTP endpoints accept `Authorization: Bearer TOKEN` (a team token or a current Google Firebase ID token):
+
+| Method              | Path                   | Result / precondition                                                   |
+| ------------------- | ---------------------- | ----------------------------------------------------------------------- |
+| GET                 | `/api/v1/teams`        | Active teams, revisions and `hasLogo`; excludes embedded logo data      |
+| GET                 | `/api/v1/teams/{uuid}` | `{team, revision}` and quoted revision `ETag`                           |
+| PUT                 | `/api/v1/teams/{uuid}` | Creates a team; requires `If-None-Match: *`                             |
+| PATCH               | `/api/v1/teams/{uuid}` | Updates supplied fields; requires `If-Match: "revision"`                |
+| GET / POST / DELETE | `/api/v1/team-access`  | Inspect / replace / revoke own token; Google Firebase ID token required |
+
+Writes use JSON and atomic transactions. Creation uses a caller-generated UUID: reusing it after a timeout cannot create a duplicate or overwrite an existing record (including a tombstone). Updates return `412` if another writer changed the team; reread and review before retrying. The CLI reads the current revision immediately before updating and does not silently retry conflicts. For an uncertain creation timeout, run `list` to check before trying another create. Responses use `no-store`; errors include `400` validation, `401` authentication, `404` missing resource, `413` body over 2 MB, `415` content type, `428` missing precondition, `429` rate limit, and `503` transient service failure. Each warm instance limits authenticated accounts to 120 requests/minute; this is an operational limit, not a billing cap.
+
+Deployment requires a fresh build, the `teamApi` function, and Hosting together so `/api/**` reaches the function before the SPA fallback. The existing database rules already deny all client access to `teamApiKeys`; only the server accesses key hashes. Browser origins are restricted to `LIVE_VIEWER_ORIGIN` and `LIVE_SCORER_ORIGIN`. The UI uses `VITE_LIVE_BASE_URL` as the API origin when set, otherwise its own origin; `VITE_TEAM_API_URL` can override the origin for development. API navigation is excluded from the PWA fallback. No token should be included in a build.
+
+```sh
+npm run build
+npx firebase deploy --only functions:live-preview:teamApi,hosting --project ew-volleyball-scorekeeper
+```
+
+## Volleyball setup
+
+New games and teams created in the UI are always volleyball. The home screen and setup forms have no sport filters or selectors. Existing games, teams, backups and live links keep their original data; no storage migration or deletion is required. Untagged records still default to volleyball. Only volleyball teams are offered when creating a new game.
+
+During a set, tap **Timeout** to show live viewers that play is paused. Tap **Resume play** when the whistle goes; recording the next point or ending the set also clears the timeout. Timeout status saves on this device and syncs through the same connection as scores, including retrying after an offline pause. It does not change scores or point history.
+
+## Permanent parent pages
+
+On the home screen, expand **Parent page**, choose **Roots 15-2 Blue**, and create the page. Its default address is `/teams/roots-15-2-blue` on the live viewer host. Copy **Parent page link** and share that same link all season. Parents do not need an account.
+
+The page features active games with live scores and timeout status, then upcoming published games and previous results. With no live game, the latest completed result is featured. Creating a page backfills the account’s currently published games for that saved team. New games appear when live sharing starts; stopping sharing removes them. Unpublished games and private score history are never listed. Team IDs keep match appearances and renamed teams associated; older broadcasts fall back to the original saved team identity or exact team name.
+
+Deploy the frontend, database rules, `livePreview`, `teamPageGame`, and `teamPageCreated` together. The two database triggers maintain a small directory of public game IDs and dates; scores continue to come from the existing live scoreboards. Team page addresses belong to the account that creates them and cannot be taken over by another account. The preview server runs the same index processors against emulators for browser tests.
 
 ## Reliability and data
 
@@ -104,7 +167,7 @@ The footer shows the app version and seven-character build commit. Local modifie
 
 ### Team library sync
 
-Saved teams are cached in IndexedDB and sync privately to your Google account in Firebase Realtime Database. On the home screen, use **Cloud backup & sync → Sign in to sync your library**, then sign in with the same account on your other devices. Existing Google sessions used for live sharing or analytics also enable team sync automatically. The first sign-in includes this device's unbound local teams. Names, sport, short names, colors and embedded logos sync; match appearances stay frozen. Volleyball and football teams remain separated by sport.
+Saved teams are cached in IndexedDB and sync privately to your Google account in Firebase Realtime Database. On the home screen, use **Cloud backup & sync → Sign in to sync your library**, then sign in with the same account on your other devices. Existing Google sessions used for live sharing or analytics also enable team sync automatically. The first sign-in includes this device's unbound local teams. Names, sport, short names, colors and embedded logos sync; match appearances stay frozen. New teams are volleyball; legacy football teams keep their sport when edited.
 
 Library edits, teams created during game setup, backup imports, and deletions save locally first. Pending changes are committed atomically with their upload queue, survive reload, and retry with the app open after reconnecting. **Teams are synced** means the current account's pending queue is empty after its cloud library has loaded. Signing out pauses syncing and retains the previous account's cached library for offline use. Offline or signed-out edits remain bound to that cached account; another account has a separate visible library and never receives the previous account's teams or queue. Previously unbound teams are attached only once. Google sign-in also controls live publishing, so signing out of sync signs out of publishing.
 

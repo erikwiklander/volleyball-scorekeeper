@@ -26,18 +26,10 @@ async function signIn(page: Page, email: string, existing = false) {
     page.getByText('Teams are synced.', { exact: true }),
   ).toBeVisible();
 }
-async function addTeam(
-  page: Page,
-  name: string,
-  sport = 'volleyball',
-  logo = false,
-) {
+async function addTeam(page: Page, name: string, logo = false) {
   await page.getByRole('button', { name: '+ Add team', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Team name', { exact: true }).fill(name);
-  await dialog
-    .getByRole('combobox', { name: 'Sport', exact: true })
-    .selectOption(sport);
   await dialog.getByLabel('Team color', { exact: true }).fill('#225588');
   if (
     !(await dialog.getByLabel('Team short name', { exact: true }).isVisible())
@@ -78,8 +70,8 @@ test('teams migrate, sync between devices, survive offline reload, propagate del
 }, testInfo) => {
   await page.goto('./');
   await expect(page.getByText('Offline ready', { exact: true })).toBeVisible();
-  await addTeam(page, 'Cloud Eagles', 'volleyball', true);
-  await addTeam(page, 'Cloud Football', 'football');
+  await addTeam(page, 'Cloud Eagles', true);
+  await addTeam(page, 'Cloud Bears');
   const email = `team-sync-${browserName}@example.com`;
   await signIn(page, email);
   const secondContext = await browser.newContext({
@@ -90,7 +82,7 @@ test('teams migrate, sync between devices, survive offline reload, propagate del
     await second.goto('http://127.0.0.1:4174/volleyball-scorekeeper/');
     await signIn(second, email, true);
     await expect(teamCard(second, 'Cloud Eagles')).toBeVisible();
-    await expect(teamCard(second, 'Cloud Football')).toContainText('Football');
+    await expect(teamCard(second, 'Cloud Bears')).toBeVisible();
     await expect(teamCard(second, 'Cloud Eagles').locator('img')).toHaveCount(
       1,
     );
@@ -140,7 +132,7 @@ test('teams migrate, sync between devices, survive offline reload, propagate del
       page.getByRole('button', { name: 'Dismiss sync notice' }),
     ).toBeVisible();
     await context.setOffline(true);
-    await teamCard(second, 'Cloud Football').click();
+    await teamCard(second, 'Cloud Bears').click();
     await second
       .getByRole('dialog')
       .getByRole('button', { name: 'Delete team', exact: true })
@@ -149,9 +141,9 @@ test('teams migrate, sync between devices, survive offline reload, propagate del
       .getByRole('dialog')
       .getByRole('button', { name: 'Delete permanently', exact: true })
       .click();
-    await expect(teamCard(second, 'Cloud Football')).toHaveCount(0);
+    await expect(teamCard(second, 'Cloud Bears')).toHaveCount(0);
     await context.setOffline(false);
-    await expect(teamCard(page, 'Cloud Football')).toHaveCount(0);
+    await expect(teamCard(page, 'Cloud Bears')).toHaveCount(0);
     await second
       .getByRole('button', { name: 'Sign out of sync', exact: true })
       .click();
@@ -168,7 +160,7 @@ test('teams migrate, sync between devices, survive offline reload, propagate del
     await signIn(second, email, true);
     await expect(teamCard(second, 'Cloud latest Eagles')).toBeVisible();
     await expect(teamCard(second, 'Other account team')).toHaveCount(0);
-    await expect(teamCard(second, 'Cloud Football')).toHaveCount(0);
+    await expect(teamCard(second, 'Cloud Bears')).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath('team-sync.png'),
       fullPage: true,
