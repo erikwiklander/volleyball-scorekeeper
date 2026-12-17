@@ -27,6 +27,7 @@ test('a permanent team page backfills results and follows new published games, t
     .getByRole('button', { name: 'Sign in with Google', exact: true })
     .click();
   const popup = await popupPromise;
+  await popup.waitForLoadState('load');
   await popup.getByRole('button', { name: 'Add new account' }).click();
   await popup
     .locator('#email-input')

@@ -37,6 +37,7 @@ test('signed-in users can generate, hide and revoke a team API token', async ({
   const popupPromise = page.waitForEvent('popup');
   await signIn.click();
   const popup = await popupPromise;
+  await popup.waitForLoadState('load');
   await popup.getByRole('button', { name: 'Add new account' }).click();
   await popup
     .locator('#email-input')
